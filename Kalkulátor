@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<title>Arbitrázs Kalkulátor</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+<style>
+    body {
+        margin: 0; padding: 0;
+        font-family: 'Orbitron', sans-serif;
+        background-color: #0d0d0d; color: #fff;
+    }
+    .container {
+        max-width: 600px; margin: 50px auto;
+        padding: 30px; background: #1a1a1a; border-radius: 20px;
+        box-shadow: 0 0 40px rgba(0,255,255,0.2);
+    }
+    h1 { text-align: center; color: #00ffff; font-size: 28px; margin-bottom: 30px; text-shadow:0 0 10px #00ffff;}
+    
+    /* Tab stílus */
+    .tabs { display: flex; margin-bottom: 20px; }
+    .tab { flex: 1; padding: 10px; text-align: center; cursor: pointer; border-bottom: 2px solid #00ffff; }
+    .tab.active { border-bottom: 4px solid #00ffcc; color: #00ffcc; font-weight: bold; }
+    
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    label { display: block; margin-top: 20px; color: #00e6e6; font-weight: 500; }
+    input { width: 100%; padding: 12px; margin-top: 5px; border-radius: 12px;
+        border: 2px solid #00ffff; background-color: #111; color: #fff; font-size: 16px; transition: 0.3s; }
+    input:focus { border-color: #00ffcc; box-shadow: 0 0 10px #00ffcc; outline: none; }
+
+    button { width: 100%; margin-top: 25px; padding: 14px; background: linear-gradient(90deg,#00ffff,#00ff99);
+        border: none; border-radius: 12px; font-size: 18px; font-weight: bold; color: #0d0d0d; cursor: pointer;
+        transition: 0.4s; text-shadow:0 0 3px #fff; }
+    button:hover { background: linear-gradient(90deg,#00ff99,#00ffff); box-shadow:0 0 20px #00ffcc; }
+
+    .result { margin-top: 30px; padding: 25px; background-color: #111; border: 2px solid #00ffcc; border-radius: 15px;
+        font-size: 16px; box-shadow:0 0 15px rgba(0,255,204,0.3); }
+    .result strong { color: #00ffcc; text-shadow: 0 0 5px #00ffcc; }
+
+    .profit { font-size: 20px; font-weight: bold; animation: pulse 1s infinite alternate; }
+    .profit.positive { color: #00ff00; text-shadow: 0 0 10px #00ff00,0 0 20px #00ff00;}
+    .profit.negative { color: #ff3300; text-shadow: 0 0 10px #ff3300,0 0 20px #ff3300;}
+    @keyframes pulse { 0% { text-shadow:0 0 5px currentColor,0 0 10px currentColor;} 100%{ text-shadow:0 0 15px currentColor,0 0 30px currentColor;} }
+
+    canvas { margin-top: 30px; border-radius: 15px; }
+</style>
+</head>
+<body>
+<div class="container">
+    <h1>Arbitrázs Kalkulátor</h1>
+
+    <div class="tabs">
+        <div class="tab active" onclick="openTab('calc')">Kalkulátor</div>
+        <div class="tab" onclick="openTab('manual')">Profit Beírás</div>
+    </div>
+
+    <!-- Kalkulátor fül -->
+    <div class="tab-content active" id="calc">
+        <label>Szorzó A:
+            <input type="number" id="oddA" step="0.01" placeholder="Pl.: 2.00">
+        </label>
+        <label>Szorzó B:
+            <input type="number" id="oddB" step="0.01" placeholder="Pl.: 2.20">
+        </label>
+        <label>Össztét (Ft):
+            <input type="number" id="totalStake" placeholder="Pl.: 80000">
+        </label>
+        <button onclick="calculate()">Számolás</button>
+        <div class="result" id="result"></div>
+        <canvas id="stakeChart" width="400" height="200"></canvas>
+    </div>
+
+    <!-- Profit manuális fül -->
+    <div class="tab-content" id="manual">
+        <label>Aktuális Profit (Ft):
+            <input type="number" id="manualProfit" placeholder="Pl.: 5000">
+        </label>
+        <button onclick="saveProfit()">Mentés</button>
+        <div class="result" id="manualResult"></div>
+    </div>
+</div>
+
+<script>
+    // Fülek
+    function openTab(tabId){
+        document.querySelectorAll('.tab-content').forEach(tc=>tc.classList.remove('active'));
+        document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        document.querySelector(`.tab[onclick="openTab('${tabId}')"]`).classList.add('active');
+    }
+
+    // Kalkulátor
+    const EUR_RATE = 410;
+    let chart;
+
+    function calculate() {
+        const oddA = parseFloat(document.getElementById('oddA').value);
+        const oddB = parseFloat(document.getElementById('oddB').value);
+        const totalStake = parseFloat(document.getElementById('totalStake').value);
+
+        if (!oddA || !oddB || !totalStake) {
+            document.getElementById('result').innerHTML = "Kérlek, töltsd ki az összes mezőt!";
+            return;
+        }
+
+        let stakeA = Math.round((totalStake * oddB) / (oddA + oddB));
+        let stakeB = totalStake - stakeA;
+
+        let winA = stakeA * oddA;
+        let winB = stakeB * oddB;
+        let profit = Math.min(winA, winB) - totalStake;
+
+        function formatEUR(ft) { return (ft / EUR_RATE).toFixed(2); }
+
+        let profitSpan = `<span class="profit ${profit >= 0 ? 'positive' : 'negative'}">
+                            Profit: ${profit.toFixed(0)} Ft (€${formatEUR(profit)})
+                          </span>`;
+
+        document.getElementById('result').innerHTML = `
+            <strong>Tét A:</strong> ${stakeA} Ft (€${formatEUR(stakeA)})<br>
+            <strong>Tét B:</strong> ${stakeB} Ft (€${formatEUR(stakeB)})<br><br>
+            <strong>Nyeremény mindkét kimenetnél:</strong> ${Math.min(winA, winB).toFixed(0)} Ft (€${formatEUR(Math.min(winA, winB))})<br>
+            ${profitSpan}
+        `;
+
+        const ctx = document.getElementById('stakeChart').getContext('2d');
+        if(chart) chart.destroy();
+        chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Tét A','Tét B','Nyeremény'],
+                datasets:[{ label:'Ft', data:[stakeA,stakeB,Math.min(winA,winB)],
+                    backgroundColor:['#00ffff','#00ff99','#ff00ff'] }]
+            },
+            options:{ responsive:true, plugins:{legend:{display:false}}, scales:{
+                y:{beginAtZero:true,ticks:{color:'#00ffff'}, grid:{color:'#333'}},
+                x:{ticks:{color:'#00ffcc'}, grid:{color:'#222'}}
+            }}
+        });
+    }
+
+    // Manuális profit mentés
+    function saveProfit(){
+        const val = parseFloat(document.getElementById('manualProfit').value);
+        if(isNaN(val)){
+            document.getElementById('manualResult').innerHTML = "Érvénytelen szám!";
+            return;
+        }
+        localStorage.setItem('manualProfit', val);
+        displaySavedProfit();
+    }
+
+    function displaySavedProfit(){
+        const val = localStorage.getItem('manualProfit');
+        if(val!==null){
+            let spanClass = val>=0 ? 'positive' : 'negative';
+            document.getElementById('manualResult').innerHTML = `<span class="profit ${spanClass}">
+                Mentett Profit: ${val} Ft (€${(val/EUR_RATE).toFixed(2)})
+            </span>`;
+        }
+    }
+
+    // Betöltéskor
+    window.onload = displaySavedProfit;
+</script>
+</body>
+</html>
